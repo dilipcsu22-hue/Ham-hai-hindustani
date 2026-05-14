@@ -1,0 +1,63 @@
+version: "3.9"
+
+services:
+  # ── MongoDB ─────────────────────────────────────────────────────────────────
+  mongo:
+    image: mongo:7
+    container_name: hhh_mongo
+    restart: always
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: hhh_user
+      MONGO_INITDB_ROOT_PASSWORD: hhh_pass
+      MONGO_INITDB_DATABASE: hamhaihindustani
+    volumes:
+      - mongo_data:/data/db
+    ports:
+      - "27017:27017"
+    networks:
+      - hhh_net
+
+  # ── Backend ──────────────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: hhh_backend
+    restart: always
+    env_file: ./backend/.env
+    environment:
+      - NODE_ENV=production
+      - MONGO_URI=mongodb://hhh_user:hhh_pass@mongo:27017/hamhaihindustani?authSource=admin
+    ports:
+      - "5000:5000"
+    depends_on:
+      - mongo
+    volumes:
+      - ./backend/logs:/app/logs
+    networks:
+      - hhh_net
+
+  # ── Frontend (served via Nginx) ──────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        - VITE_API_URL=http://your-domain.com/api
+        - VITE_RAZORPAY_KEY_ID=rzp_live_xxxxxxxxxxxx
+    container_name: hhh_frontend
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - backend
+    networks:
+      - hhh_net
+
+volumes:
+  mongo_data:
+
+networks:
+  hhh_net:
+    driver: bridge
